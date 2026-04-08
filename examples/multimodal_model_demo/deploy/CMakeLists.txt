@@ -24,7 +24,11 @@ endif()
 
 # opencv
 if (CMAKE_SYSTEM_NAME MATCHES "Linux")
-  set(OpenCV_DIR ${CMAKE_CURRENT_SOURCE_DIR}/3rdparty/opencv/opencv-linux-${TARGET_LIB_ARCH}/share/OpenCV)
+  if(CMAKE_SYSTEM_PROCESSOR STREQUAL "armhf")
+    set(OpenCV_DIR ${CMAKE_CURRENT_SOURCE_DIR}/3rdparty/opencv/opencv-linux-armhf/share/OpenCV)
+  else()
+    set(OpenCV_DIR ${CMAKE_CURRENT_SOURCE_DIR}/3rdparty/opencv/opencv-linux-aarch64/share/OpenCV)
+  endif()
 elseif(CMAKE_SYSTEM_NAME MATCHES "Android")
   set(OpenCV_DIR ${CMAKE_CURRENT_SOURCE_DIR}/3rdparty/opencv/OpenCV-android-sdk/sdk/native/jni/abi-${CMAKE_ANDROID_ARCH_ABI})
 endif()
@@ -43,6 +47,7 @@ target_link_libraries(imgenc PRIVATE ${OpenCV_LIBS} ${LIBRKNNRT})
 # rkllm runtime
 set(RKLLM_PATH ${CMAKE_CURRENT_SOURCE_DIR}/../../../rkllm-runtime)
 set(LIBRKLLMRT ${RKLLM_PATH}/${CMAKE_SYSTEM_NAME}/librkllm_api/${TARGET_LIB_ARCH}/librkllmrt.so)
+# set(LIBRKNNMRT ${RKLLM_PATH}/${CMAKE_SYSTEM_NAME}/librkllm_api/${TARGET_LIB_ARCH}/librknnmrt.so)
 set(LIBRKLLMRT_INCLUDES ${RKLLM_PATH}/${CMAKE_SYSTEM_NAME}/librkllm_api/include)
 find_package(OpenMP REQUIRED)
 
@@ -58,8 +63,35 @@ endif()
 # Hide symbols to avoid possible symbol conflicts with RKLLM
 set_target_properties(${PROJECT_NAME} PROPERTIES LINK_FLAGS  -Wl,--no-undefined,--version-script,${CMAKE_SOURCE_DIR}/c_export.map)
 
+# benchmark
+add_executable(benchmark src/image_enc.cc src/benchmark.cpp)
+if(CMAKE_SYSTEM_NAME STREQUAL "Android")
+  target_link_libraries(benchmark PRIVATE ${OpenCV_LIBS} ${LIBRKNNRT} ${LIBRKLLMRT} log)
+else()
+  target_link_libraries(benchmark PRIVATE ${OpenCV_LIBS} ${LIBRKNNRT} ${LIBRKLLMRT})
+endif()
+set_target_properties(benchmark PROPERTIES LINK_FLAGS -Wl,--no-undefined,--version-script,${CMAKE_SOURCE_DIR}/c_export.map)
+
+# evaluate – multimodal + text evaluation (with OpenCV & vision encoder)
+add_executable(evaluate src/image_enc.cc src/cJSON.c src/evaluate.cpp)
+target_compile_definitions(evaluate PRIVATE HAS_OPENCV)
+if(CMAKE_SYSTEM_NAME STREQUAL "Android")
+  target_link_libraries(evaluate PRIVATE ${OpenCV_LIBS} ${LIBRKNNRT} ${LIBRKLLMRT} log)
+else()
+  target_link_libraries(evaluate PRIVATE ${OpenCV_LIBS} ${LIBRKNNRT} ${LIBRKLLMRT})
+endif()
+set_target_properties(evaluate PROPERTIES LINK_FLAGS -Wl,--no-undefined,--version-script,${CMAKE_SOURCE_DIR}/c_export.map)
+
+# evaluate_text – text-only evaluation (no OpenCV / RKNN dependency)
+add_executable(evaluate_text src/cJSON.c src/evaluate.cpp)
+if(CMAKE_SYSTEM_NAME STREQUAL "Android")
+  target_link_libraries(evaluate_text PRIVATE ${LIBRKLLMRT} log)
+else()
+  target_link_libraries(evaluate_text PRIVATE ${LIBRKLLMRT})
+endif()
+
 # Install the executable file to the specified directory
 set(CMAKE_INSTALL_PREFIX ${CMAKE_SOURCE_DIR}/install/demo_${CMAKE_SYSTEM_NAME}_${TARGET_LIB_ARCH})
-install(TARGETS imgenc ${PROJECT_NAME} DESTINATION ./)
-install(PROGRAMS ${LIBRKNNRT} ${LIBRKLLMRT} DESTINATION lib)
+install(TARGETS imgenc ${PROJECT_NAME} benchmark evaluate evaluate_text DESTINATION ./)
+install(PROGRAMS ${LIBRKNNRT} ${LIBRKLLMRT}  DESTINATION lib)
 install(PROGRAMS ../data/demo.jpg DESTINATION ./)

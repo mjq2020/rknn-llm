@@ -789,9 +789,9 @@ int main(int argc, char **argv)
         param.img_start   = img_start;
         param.img_end     = img_end;
         param.img_content = img_content;
-        param.extend_param.base_domain_id = 1;
-    } else {
         param.extend_param.base_domain_id = 0;
+    } else {
+        param.extend_param.base_domain_id = 1;
     }
 
     auto t0 = chrono::high_resolution_clock::now();

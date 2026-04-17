@@ -145,7 +145,7 @@ int main(int argc, char **argv)
     param.max_new_tokens = max_new_tokens;
     param.max_context_len = max_context_len;
     param.skip_special_token = true;
-    param.extend_param.base_domain_id = 1;
+    param.extend_param.base_domain_id = 0;
     param.extend_param.embed_flash = 1;
     param.img_start = "<|vision_start|>";
     param.img_end = "<|vision_end|>";
